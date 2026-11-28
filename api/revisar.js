@@ -32,6 +32,8 @@ export default async function handler(req, res) {
     const items = bims.flatMap((b) => b.subjects.flatMap((s) => s.items
       .filter((it) => /^\d\.\d$|^X$/.test(it.value))
       .map((it) => ({ ...it, materia: s.name, bim: b.bim }))));
+    // Sin notas es casi seguro un fallo al leer SEDUCA: no se toca la memoria (si no, luego avisaría todo como nuevo).
+    if (!items.length) return res.status(200).json({ ok: false, error: 'SEDUCA no devolvió notas; no se actualizó la memoria.' });
     const saved = savedSubjects(bims);
     const prev = await getState();
     const state = { vistos: items.map(key), salvadas: [...saved], at: new Date().toISOString() };

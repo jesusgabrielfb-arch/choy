@@ -72,12 +72,20 @@ function cell(a) {
 }
 
 async function readPeriods(s) {
-  const { res } = await s.fetch('/2/aula/grade');
+  const { res, url } = await s.fetch('/2/aula/grade');
   const html = await res.text();
   const select = html.match(/<select[^>]*id="piis"[^>]*>([\s\S]*?)<\/select>/i)?.[1] || '';
-  return [...select.matchAll(/value="(\d+)"[^>]*>\s*([IVX]+)\s*Bimestre/gi)]
+  const periods = [...select.matchAll(/value="(\d+)"[^>]*>\s*([IVX]+)\s*Bimestre/gi)]
     .map((m) => ({ id: m[1], bim: ROMAN[m[2].toUpperCase()] }))
     .filter((p) => p.bim);
+  if (!periods.length) {
+    // Pista para arreglarlo si SEDUCA cambia su página (sin datos personales).
+    const selects = [...html.matchAll(/<select[^>]*id="([^"]+)"/gi)].map((m) => m[1]).join(',') || '-';
+    const options = [...html.matchAll(/<option[^>]*value="(\d+)"[^>]*>\s*([^<]{1,40})/gi)].slice(0, 8).map((m) => `${m[1]}=${m[2].trim()}`).join(' | ');
+    const title = html.match(/<title>([^<]*)/i)?.[1]?.trim();
+    throw new Error(`SEDUCA no mostró los bimestres (página ${new URL(url).pathname}, título "${title}", selects: ${selects}, opciones: ${options || '-'})`);
+  }
+  return periods;
 }
 
 async function readPeriod(s, piId) {
