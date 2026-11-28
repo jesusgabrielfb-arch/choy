@@ -37,12 +37,15 @@ export default async function handler(req, res) {
     const saved = savedSubjects(bims);
     const prev = await getState();
     const state = { vistos: items.map(key), salvadas: [...saved], at: new Date().toISOString() };
-    if (!prev) {
+    // Memoria vacía (por ejemplo tras un fallo de SEDUCA): se vuelve a guardar sin avisar nada.
+    if (!prev || !prev.vistos?.length) {
       await saveState(state);
       return res.status(200).json({ ok: true, primera: true, notas: items.length });
     }
     const seen = new Set(prev.vistos);
-    const nuevas = items.filter((it) => !seen.has(key(it)) && it.value !== 'X');
+    let nuevas = items.filter((it) => !seen.has(key(it)) && it.value !== 'X');
+    // Muchísimas "nuevas" de golpe = la memoria no servía; mejor no inundar de avisos.
+    if (nuevas.length > 25) nuevas = [];
     const recienSalvadas = [...saved].filter((n) => !(prev.salvadas || []).includes(n));
     let push = null;
     if (nuevas.length) {
